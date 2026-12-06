@@ -36,6 +36,8 @@ describe("RATE_LIMITS", () => {
         "contribution",
         "follow",
         "list_create",
+        "live_report",
+        "live_submit",
         "post_create",
         "reaction",
         "report",

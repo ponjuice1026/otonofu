@@ -4,9 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DiscographyRow } from "@/components/album/DiscographyRow";
 import { OtherReleasesSection } from "@/components/artist/OtherReleasesSection";
+import { ArtistLivesSection } from "@/components/live/ArtistLivesSection";
 import { splitArtistDiscography } from "@/lib/albums/discography";
 import { getAlbumsByArtistId } from "@/lib/data/albums";
 import { getArtistById } from "@/lib/data/artists";
+import { getLivesByArtistId } from "@/lib/data/lives";
 import { artistImageSrc } from "@/lib/covers";
 import { pageTitle, siteUrl } from "@/lib/site";
 
@@ -80,7 +82,7 @@ export default async function ArtistDetailPage({ params }: PageProps) {
 
   const referer = (await headers()).get("referer");
   const backLink = resolveArtistBackLink(referer);
-  const releases = await getAlbumsByArtistId(id);
+  const [releases, lives] = await Promise.all([getAlbumsByArtistId(id), getLivesByArtistId(id)]);
   const { discography, otherReleases } = splitArtistDiscography(releases);
   const spotifyUrl = artist.spotifyId
     ? `https://open.spotify.com/artist/${artist.spotifyId}`
@@ -221,6 +223,8 @@ export default async function ArtistDetailPage({ params }: PageProps) {
           <OtherReleasesSection releases={otherReleases} />
         </>
       )}
+
+      <ArtistLivesSection artistId={artist.id} lives={lives} />
     </div>
   );
 }
