@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache/tags";
 import { getUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getOrCreateVoterKey } from "@/lib/threads/voter";
 import { createNotification } from "@/lib/data/notify";
@@ -54,9 +55,21 @@ async function toggleReaction(
   if (!allowed) return { error: RATE_LIMIT_MESSAGE };
 
   const config = CONFIG[targetType];
-  const supabase = await createClient();
   const user = await getUser();
   const voterKey = user ? null : await getOrCreateVoterKey();
+
+  // ログインユーザーは本人のセッションで書き込む（RLS: user_id = auth.uid()）。
+  // 匿名は voter_key を RLS で検証できないため、サーバが httpOnly cookie の
+  // voter_key で本人確認したうえで service role で書き込む。匿名行への
+  // クライアント直接の insert/update/delete は RLS で禁止している
+  // （security_hardening_2026_12.sql）。
+  let supabase;
+  try {
+    supabase = user ? await createClient() : createAdminClient();
+  } catch (err) {
+    console.error("[reactions] client:", err);
+    return { error: "リアクションを保存できませんでした。" };
+  }
 
   const existingQuery = supabase
     .from(config.table)

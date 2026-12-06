@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { safeRedirectPath } from "@/lib/auth/safe-redirect";
 
 // メール確認は必ずこのアクション（ユーザーのボタン押下 = POST）で実行する。
 // メールのセキュリティスキャナはリンクを GET で先読みするが、
@@ -10,9 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function confirmEmailAction(formData: FormData) {
   const tokenHash = String(formData.get("token_hash") ?? "");
   const type = String(formData.get("type") ?? "") as EmailOtpType;
-  const nextRaw = String(formData.get("next") ?? "/");
-  const next =
-    nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/";
+  const next = safeRedirectPath(formData.get("next"));
 
   if (!tokenHash || !type) {
     redirect("/login?error=auth_callback");

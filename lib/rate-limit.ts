@@ -1,6 +1,6 @@
 import { getUser } from "@/lib/auth/session";
 import { getOrCreateVoterKey } from "@/lib/threads/voter";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 /**
@@ -55,7 +55,10 @@ export async function checkRateLimit(
   }
 
   try {
-    const supabase = await createClient();
+    // check_rate_limit は任意のキーを受け取るため、クライアントから直接
+    // 呼べると他人の枠を使い切る嫌がらせができる。実行権限は service role
+    // のみに絞り（security_hardening_2026_12.sql）、サーバ側から呼ぶ。
+    const supabase = createAdminClient();
     const { data, error } = await supabase.rpc("check_rate_limit", {
       limit_key: key,
       limit_action: action,
