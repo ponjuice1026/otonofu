@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/sync-spotify",
       "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/discover-artists",
+      "schedule": "0 17 * * 0"
     }
   ]
 }

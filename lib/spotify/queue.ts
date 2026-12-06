@@ -128,6 +128,9 @@ export async function enqueueArtists(
       ) {
         patch.status = "pending";
         patch.last_error = null;
+        // attempts を戻さないと fetchQueueBatch（attempts < maxAttempts）に
+        // 永久に拾われない「pending のまま止まる行」になる
+        patch.attempts = 0;
       }
 
       if (Object.keys(patch).length > 1) {

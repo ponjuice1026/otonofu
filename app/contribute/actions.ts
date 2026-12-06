@@ -5,6 +5,7 @@ import { isCurrentUserAdmin } from "@/lib/auth/admin";
 import { getUser } from "@/lib/auth/session";
 import { createNotification } from "@/lib/data/notify";
 import { isContributionKind } from "@/lib/contributions/constants";
+import { tryAutoEnqueueArtistRequest } from "@/lib/discovery/auto-enqueue";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -119,6 +120,18 @@ export async function submitContribution(
 
   revalidatePath("/profile");
   revalidatePath("/admin");
+
+  // アーティスト追加: Spotify に同名がいれば管理者承認を待たずに同期キューへ
+  if (kind === "add_artist" && payload.name) {
+    const auto = await tryAutoEnqueueArtistRequest(
+      [payload.name, payload.reading].filter((n): n is string => Boolean(n)),
+    );
+    if (auto.queued) {
+      return {
+        success: `申請を受け付けました。Spotify で「${auto.spotifyName}」が見つかったため、数日以内に自動で追加されます。`,
+      };
+    }
+  }
 
   return {
     success:

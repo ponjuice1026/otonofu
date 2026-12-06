@@ -21,6 +21,7 @@
     "sync:reset-failed": "tsx scripts/reset-failed-queue.ts",
     "sync:probe": "tsx scripts/probe-spotify.ts",
     "discover:artists": "tsx scripts/discover-artists.ts",
+    "discover:deezer": "tsx scripts/discover-deezer.ts",
     "enqueue:artists": "tsx scripts/enqueue-artists.ts",
     "sync:spotify:sql": "tsx scripts/export-spotify-sql.ts",
     "backfill:covers": "tsx scripts/backfill-covers.ts",
