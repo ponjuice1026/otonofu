@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AdminContributionRowItem } from "@/components/admin/AdminContributionRow";
+import { AdminLiveRowItem } from "@/components/admin/AdminLiveRow";
 import { AdminReportRowItem } from "@/components/admin/AdminReportRow";
 import { AdminThreadRowItem } from "@/components/admin/AdminThreadRow";
 import { AdminUserRowItem } from "@/components/admin/AdminUserRow";
@@ -16,6 +17,7 @@ import {
 } from "@/lib/data/admin";
 import { getAdminReports } from "@/lib/data/reports";
 import { getPendingContributions } from "@/lib/data/contributions";
+import { getPendingLives } from "@/lib/data/lives";
 import { getBannedWords } from "@/lib/data/moderation";
 import { listBans } from "@/lib/data/bans";
 import { pageTitle } from "@/lib/site";
@@ -34,7 +36,7 @@ export default async function AdminPage() {
   const admin = await isCurrentUserAdmin();
   if (!admin) redirect("/");
 
-  const [stats, threads, users, reports, contributions, bannedWords, bans] =
+  const [stats, threads, users, reports, contributions, bannedWords, bans, pendingLives] =
     await Promise.all([
       getAdminStats(),
       getAdminThreads(50),
@@ -43,11 +45,13 @@ export default async function AdminPage() {
       getPendingContributions(50),
       getBannedWords(),
       listBans(),
+      getPendingLives(50),
     ]);
 
   const statCards: { label: string; value: number }[] = [
     { label: "未処理の通報", value: stats.pendingReports },
     { label: "未処理の申請", value: contributions.length },
+    { label: "承認待ちのライブ", value: pendingLives.length },
     { label: "セッション", value: stats.totalThreads },
     { label: "コメント", value: stats.totalPosts },
     { label: "投票", value: stats.totalVotes },
@@ -68,7 +72,7 @@ export default async function AdminPage() {
       </header>
 
       <section className="mb-10">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-8">
           {statCards.map((card) => (
             <div
               key={card.label}
@@ -234,6 +238,38 @@ export default async function AdminPage() {
                     contribution={contribution}
                   />
                 ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="mb-10">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-lg font-semibold text-zinc-100">ライブ情報の承認</h2>
+          <p className="text-xs text-zinc-500">承認待ち {pendingLives.length} 件</p>
+        </div>
+        <p className="mb-3 text-xs text-zinc-500">
+          ユーザーが投稿したライブ情報。「公開」でライブページとアーティストページに表示され、レポートを受け付けます。
+        </p>
+        <div className="overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-900/30">
+          <table className="min-w-full text-left">
+            <thead className="text-xs text-zinc-500">
+              <tr className="border-b border-zinc-800">
+                <th className="px-3 py-2 font-medium">内容</th>
+                <th className="px-3 py-2 font-medium">投稿日時</th>
+                <th className="px-3 py-2 font-medium">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendingLives.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="px-3 py-6 text-center text-sm text-zinc-500">
+                    承認待ちのライブ情報はありません。
+                  </td>
+                </tr>
+              ) : (
+                pendingLives.map((live) => <AdminLiveRowItem key={live.id} live={live} />)
               )}
             </tbody>
           </table>
