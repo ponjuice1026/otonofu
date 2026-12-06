@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { pageTitle, siteUrl, SITE_NAME } from "@/lib/site";
 import { SITE_OPERATOR, SITE_POLICY_REVISED_AT } from "@/lib/site-legal";
+import { readAffiliateConfig } from "@/lib/affiliate/links";
 
 export const metadata = {
   title: pageTitle("プライバシーポリシー"),
@@ -10,6 +11,7 @@ export const metadata = {
 };
 
 export default function PrivacyPage() {
+  const { amazonTag } = readAffiliateConfig();
   return (
     <div className="page-shell">
       <header className="page-header">
@@ -124,6 +126,13 @@ export default function PrivacyPage() {
           <li>
             <strong>Spotify</strong> —
             楽曲・アルバム情報およびジャケット画像の取得。
+          </li>
+          <li>
+            <strong>アフィリエイトプログラム（Amazon アソシエイト・楽天アフィリエイト）</strong> —
+            アルバムページの購入リンクの一部はアフィリエイトリンクです。リンク先の事業者は、
+            成果の計測のために Cookie を使用することがあります。
+            {amazonTag &&
+              " オトノフは、Amazon.co.jp を宣伝しリンクすることによってサイトが紹介料を獲得できる手段を提供することを目的に設定されたアフィリエイトプログラムである、Amazon アソシエイト・プログラムの参加者です。"}
           </li>
         </ul>
         <p>

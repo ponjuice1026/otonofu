@@ -9,6 +9,7 @@ import { ArtistLink } from "@/components/artist/ArtistLink";
 import { ReviewCard } from "@/components/review/ReviewCard";
 import { ReviewSortTabs } from "@/components/review/ReviewSortTabs";
 import { ReviewsPagination } from "@/components/review/ReviewsPagination";
+import { PurchaseLinks } from "@/components/album/PurchaseLinks";
 import { ShareButton } from "@/components/ui/ShareButton";
 import { StarRating } from "@/components/ui/StarRating";
 import { isCurrentUserAdmin } from "@/lib/auth/admin";
@@ -300,16 +301,11 @@ export default async function AlbumDetailPage({
               )}
             </div>
           </div>
-          {spotifyUrl && (
-            <a
-              href={spotifyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="link-accent mt-4 inline-block text-sm hover:underline"
-            >
-              Spotify で開く →
-            </a>
-          )}
+          <PurchaseLinks
+            title={album.title}
+            artistName={artistName}
+            spotifyId={album.spotifyId}
+          />
 
           <div className="mt-2">
             <ShareButton
