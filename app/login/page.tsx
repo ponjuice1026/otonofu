@@ -3,6 +3,7 @@ import { AuthForm } from "@/components/auth/AuthForm";
 import { getUser } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { pageTitle } from "@/lib/site";
+import { safeRedirectPath } from "@/lib/auth/safe-redirect";
 
 export const metadata = {
   title: pageTitle("ログイン"),
@@ -14,10 +15,9 @@ type PageProps = {
 
 export default async function LoginPage({ searchParams }: PageProps) {
   const { error: queryError, redirect: redirectTo } = await searchParams;
-  const redirectPath =
-    redirectTo?.startsWith("/") && !redirectTo.startsWith("//")
-      ? redirectTo
-      : undefined;
+  const redirectPath = redirectTo
+    ? safeRedirectPath(redirectTo, "") || undefined
+    : undefined;
 
   const user = await getUser();
   if (user) {

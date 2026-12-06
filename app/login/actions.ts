@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { safeRedirectPath } from "@/lib/auth/safe-redirect";
 
 export type AuthFormState = {
   error?: string;
@@ -38,14 +39,6 @@ async function getSiteUrl(): Promise<string> {
     // headers() が使えない文脈では localhost にフォールバック
   }
   return "http://localhost:3000";
-}
-
-function safeRedirectPath(value: FormDataEntryValue | null): string {
-  const path = String(value ?? "").trim();
-  if (!path.startsWith("/") || path.startsWith("//")) {
-    return "/";
-  }
-  return path;
 }
 
 function ensureConfigured(): AuthFormState | null {
