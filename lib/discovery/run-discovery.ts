@@ -5,7 +5,9 @@
  *   1. related      … DB の既存アーティストを種に Deezer の「関連アーティスト」をたどる
  *                      （有名インディーズの取りこぼし対策の本命）
  *   2. western_seed … 洋楽の定番アーティスト（WESTERN_SEED_ARTISTS）とその関連
- *   3. chart        … Deezer 総合チャート
+ *   3. chart        … Deezer 総合チャート（既定オフ。地域依存でラテン/ポップに偏るため）
+ *
+ * 1 回の投入数のうち洋楽は westernShare（既定 25%）まで。残りは邦楽に使う。
  *
  * 判定（lib/discovery/classify.ts）:
  *   邦楽（日本語名 or 代表曲 ISRC が JP）はファン 200 人以上、非邦楽は 100 万人以上（＝有名どころだけ）
@@ -54,6 +56,8 @@ export type DiscoveryOptions = {
   infoBudget?: number;
   includeWestern?: boolean;
   includeChart?: boolean;
+  /** 1 回の budget のうち洋楽に使ってよい割合（0〜1） */
+  westernShare?: number;
   thresholds?: DiscoveryThresholds;
   dryRun?: boolean;
   /** 指定するとこの名前を種にする（DB からの回転選択の代わり） */
@@ -138,7 +142,8 @@ export async function runArtistDiscovery(
   const westernSeeds = options.westernSeeds ?? 10;
   const infoBudget = options.infoBudget ?? Math.max(budget * 4, 120);
   const includeWestern = options.includeWestern ?? true;
-  const includeChart = options.includeChart ?? true;
+  const includeChart = options.includeChart ?? false;
+  const westernBudget = Math.floor(budget * Math.min(1, Math.max(0, options.westernShare ?? 0.25)));
   const thresholds = options.thresholds ?? DEFAULT_THRESHOLDS;
   const log = options.log ?? (() => {});
   const rotationSeed = options.rotationSeed ?? Math.floor(Date.now() / 86_400_000);
@@ -284,8 +289,10 @@ export async function runArtistDiscovery(
   const maxResolveAttempts = budget * 4;
   let resolveAttempts = 0;
 
+  let westernCount = 0;
   for (const { c, japanese, priority } of accepted) {
     if (enqueued.length >= budget || resolveAttempts >= maxResolveAttempts || timeUp()) break;
+    if (!japanese && westernCount >= westernBudget) continue;
     resolveAttempts += 1;
     try {
       let match: { id: string; name: string } | null = null;
@@ -314,6 +321,7 @@ export async function runArtistDiscovery(
         continue;
       }
       knownSpotifyIds.add(match.id);
+      if (!japanese) westernCount += 1;
       enqueued.push({
         name: match.name,
         spotifyId: match.id,

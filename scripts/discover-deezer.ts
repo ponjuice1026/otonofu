@@ -5,7 +5,7 @@
  *   npm run discover:deezer -- --dry                    … 書き込みなしで結果だけ表示
  *   npm run discover:deezer -- --budget=200             … 最大 200 組をキューへ
  *   npm run discover:deezer -- --seed=羊文学 --seed=betcover!!   … 種を指定
- *   npm run discover:deezer -- --no-western --no-chart  … 洋楽・チャートを使わない
+ *   npm run discover:deezer -- --no-western             … 洋楽を入れない（--chart で総合チャートも使う）
  *   npm run discover:deezer -- --seeds=80               … 関連の種にする既存アーティスト数
  *
  * 必要な環境変数: SPOTIFY_CLIENT_ID/SECRET, NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
@@ -55,7 +55,7 @@ async function main() {
     westernSeeds: numberFlag("western-seeds"),
     infoBudget: numberFlag("info"),
     includeWestern: !process.argv.includes("--no-western"),
-    includeChart: !process.argv.includes("--no-chart"),
+    includeChart: process.argv.includes("--chart"),
     seedNames: listFlag("seed"),
     dryRun,
     log: (m) => console.log(`  ${m}`),

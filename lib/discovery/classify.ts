@@ -84,7 +84,8 @@ export function judgeCandidate(
 
 /**
  * キュー優先度（0〜100）。キューは priority 降順で同期される。
- * 例: betcover!!（1,190 人・既存 2 組と関連）→ 31 + 30 + 10 = 71
+ * Deezer は日本での利用者が少なく邦楽のファン数が桁違いに小さいので、邦楽ボーナスを大きくとる。
+ * 例: betcover!!（1,190 人・既存 2 組と関連）→ 31 + 40 + 10 = 81
  *     Oasis（470 万人）→ 67
  */
 export function computePriority(input: {
@@ -94,7 +95,7 @@ export function computePriority(input: {
   relatedHits: number;
 }): number {
   const base = input.fans > 0 ? Math.round(10 * Math.log10(input.fans)) : 0;
-  const jpBonus = input.japanese ? 30 : 0;
+  const jpBonus = input.japanese ? 40 : 0;
   const relatedBonus = Math.min(15, input.relatedHits * 5);
   return Math.max(0, Math.min(100, base + jpBonus + relatedBonus));
 }
