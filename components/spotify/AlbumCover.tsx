@@ -1,4 +1,7 @@
+"use client";
+
 import Image from "next/image";
+import { useState } from "react";
 
 type AlbumCoverProps = {
   imageUrl?: string | null;
@@ -25,8 +28,10 @@ export function AlbumCover({
             : "h-14 w-14";
 
   const roundedClass = size === "hero" ? "rounded-xl" : "rounded-md";
+  // 画像が取れなかった（Cover Art Archive に無い盤など）ときは色のプレースホルダーに戻す
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  if (imageUrl) {
+  if (imageUrl && failedUrl !== imageUrl) {
     return (
       <div
         className={`relative aspect-square shrink-0 overflow-hidden bg-zinc-800 shadow-lg ${roundedClass} ${sizeClass}`}
@@ -51,6 +56,7 @@ export function AlbumCover({
           // hero/lg は表示が大きいため90を維持。どちらもnext.config.qualities内。
           quality={size === "hero" || size === "lg" ? 90 : 75}
           priority={size === "hero"}
+          onError={() => setFailedUrl(imageUrl)}
         />
       </div>
     );
