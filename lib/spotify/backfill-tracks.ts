@@ -20,42 +20,58 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** tracks が null か空配列のアルバム（PostgREST の既定 1000 行上限に掛からないよう DB 側で絞る） */
+const MISSING_TRACKS_FILTER = "tracks.is.null,tracks.eq.[]";
+
 export async function countAlbumsMissingTracks(): Promise<number> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase
+  const { count, error } = await supabase
     .from("albums")
-    .select("id, tracks")
-    .not("spotify_id", "is", null);
+    .select("id", { count: "exact", head: true })
+    .not("spotify_id", "is", null)
+    .or(MISSING_TRACKS_FILTER);
 
-  if (error || !data) return 0;
-
-  return data.filter((album) => {
-    const tracks = album.tracks;
-    return !Array.isArray(tracks) || tracks.length === 0;
-  }).length;
+  if (error) return 0;
+  return count ?? 0;
 }
+
+export type BackfillTracksOptions = {
+  /** この時刻（epoch ms）を過ぎたら打ち切る */
+  deadline?: number;
+  /**
+   * 取得開始位置。未指定ならランダム。
+   * 取得に失敗し続けるアルバムが先頭に溜まって他が永遠に処理されない、を防ぐ。
+   */
+  offset?: number;
+};
 
 export async function backfillAlbumTracksBatch(
   limit: number,
   delayMs: number,
+  options: BackfillTracksOptions = {},
 ): Promise<BackfillTracksResult> {
   const supabase = createAdminClient();
+  const missing = await countAlbumsMissingTracks();
+  const maxOffset = Math.max(0, missing - limit);
+  const offset = Math.min(
+    maxOffset,
+    Math.max(0, options.offset ?? Math.floor(Math.random() * (maxOffset + 1))),
+  );
+
   const { data: albums, error } = await supabase
     .from("albums")
-    .select("id, title, spotify_id, tracks")
+    .select("id, title, spotify_id")
     .not("spotify_id", "is", null)
-    .order("year", { ascending: false });
+    .or(MISSING_TRACKS_FILTER)
+    .order("year", { ascending: false })
+    .order("id", { ascending: true })
+    .range(offset, offset + Math.max(1, limit) - 1);
 
   if (error) {
     throw new Error(error.message);
   }
 
-  const targets = (albums ?? [])
-    .filter((album) => {
-      const tracks = album.tracks;
-      return !Array.isArray(tracks) || tracks.length === 0;
-    })
-    .slice(0, limit) as AlbumTarget[];
+  const targets = (albums ?? []) as AlbumTarget[];
 
   let success = 0;
   let failed = 0;
@@ -63,6 +79,7 @@ export async function backfillAlbumTracksBatch(
   const processed: string[] = [];
 
   for (const album of targets) {
+    if (options.deadline !== undefined && Date.now() >= options.deadline) break;
     try {
       const detail = await spotifyFetch<SpotifyAlbumDetail>(
         `/albums/${album.spotify_id}`,

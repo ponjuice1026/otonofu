@@ -4,11 +4,11 @@
  */
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { createAdminClient } from "../lib/supabase/admin";
 import { isSpotifyConfigured } from "../lib/spotify/env";
-import { isSpotifyRateLimitError, spotifyFetchForPage } from "../lib/spotify/client";
-import { mapSpotifyTracksToDb } from "../lib/spotify/tracks";
-import type { SpotifyAlbumDetail } from "../lib/spotify/types";
+import {
+  backfillAlbumTracksBatch,
+  countAlbumsMissingTracks,
+} from "../lib/spotify/backfill-tracks";
 
 function loadEnvLocal() {
   const envPath = resolve(process.cwd(), ".env.local");
@@ -26,10 +26,6 @@ function loadEnvLocal() {
   }
 }
 
-function sleep(ms: number) {
-  return new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
-}
-
 async function main() {
   loadEnvLocal();
 
@@ -42,62 +38,28 @@ async function main() {
   const limit = limitArg === "0" ? Number.MAX_SAFE_INTEGER : Number(limitArg ?? "50");
   const delayMs = Number(process.argv.find((a) => a.startsWith("--delay="))?.split("=")[1] ?? "1200");
 
-  const supabase = createAdminClient();
-
-  const { data: albums, error } = await supabase
-    .from("albums")
-    .select("id, title, spotify_id, tracks")
-    .not("spotify_id", "is", null)
-    .order("year", { ascending: false });
-
-  if (error) {
-    console.error(error.message);
-    console.error("先に supabase/migrations/add_album_tracks.sql を実行してください。");
-    process.exit(1);
-  }
-
-  const targets = (albums ?? [])
-    .filter((album) => {
-      const tracks = album.tracks;
-      return !Array.isArray(tracks) || tracks.length === 0;
-    })
-    .slice(0, limit);
-
-  console.log(`🎵 収録曲バックフィル: ${targets.length} 件`);
+  const missing = await countAlbumsMissingTracks();
+  console.log(`🎵 収録曲バックフィル: 未登録 ${missing} 件（今回最大 ${Math.min(limit, missing)} 件）`);
 
   let ok = 0;
-  for (const album of targets) {
-    try {
-      const detail = await spotifyFetchForPage<SpotifyAlbumDetail>(
-        `/albums/${album.spotify_id}`,
-      );
-      const tracks = mapSpotifyTracksToDb(detail.tracks.items);
-      if (tracks.length === 0) continue;
-
-      const { error: updateError } = await supabase
-        .from("albums")
-        .update({ tracks })
-        .eq("id", album.id);
-
-      if (updateError) {
-        console.warn(`  ✗ ${album.title}: ${updateError.message}`);
-      } else {
-        ok += 1;
-        console.log(`  ✓ ${album.title} (${tracks.length} 曲)`);
-      }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.warn(`  ✗ ${album.title}: ${message}`);
-      if (isSpotifyRateLimitError(message)) {
-        console.warn("⏸️ Spotify 429 — 中断します。後で再実行してください。");
-        break;
-      }
+  let failed = 0;
+  let remaining = Math.min(limit, missing);
+  // 50 件ずつ。失敗したアルバムで止まらないよう、毎回ランダムな位置から取る
+  while (remaining > 0) {
+    const chunk = Math.min(50, remaining);
+    const result = await backfillAlbumTracksBatch(chunk, delayMs);
+    for (const line of result.processed) console.log(`  ✓ ${line}`);
+    ok += result.success;
+    failed += result.failed;
+    remaining -= chunk;
+    if (result.rateLimited) {
+      console.warn("⏸️ Spotify 429 — 中断します。後で再実行してください。");
+      break;
     }
-
-    await sleep(delayMs);
+    if (result.success === 0 && result.failed === 0) break;
   }
 
-  console.log(`✅ 完了: ${ok}/${targets.length} 件`);
+  console.log(`✅ 完了: 成功 ${ok} 件 / 失敗 ${failed} 件 / 残り ${await countAlbumsMissingTracks()} 件`);
 }
 
 main().catch((err) => {
